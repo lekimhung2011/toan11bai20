@@ -1,0 +1,213 @@
+HÃY XÂY DỰNG ỨNG DỤNG WEB HỌC TẬP "Bài 20: Hàm số mũ và hàm số lôgarit" (Toán 11 tập hai – Kết nối tri thức với cuộc sống, Chương VI "Hàm số mũ và hàm số lôgarit", trang 16–19) cho học sinh nhiều trình độ khác nhau. Giao diện hiện đại, sáng sủa, dễ đọc trên điện thoại lẫn máy tính, song ngữ Việt – Anh chuyển đổi bằng 1 nút bật/tắt.
+
+Công nghệ: React + TypeScript + Tailwind (mặc định của AI Studio Build), thư viện KaTeX (npm "katex") để hiển thị công thức.
+
+=====================================================================
+0. QUY TẮC VÀNG – NỘI DUNG CÓ SẴN, KHÔNG CHỜ AI
+=====================================================================
+- Tôi đính kèm file "lessonData_Toan11_Bai20_HamSoMuLogarit.txt". Nội dung file là mã TypeScript (tôi lưu đuôi .txt vì AI Studio không đọc được đuôi .ts). Hãy tạo file src/data/lessonData.ts trong dự án rồi chép NGUYÊN VĂN toàn bộ nội dung file .txt vào đó và import trực tiếp. ĐÂY LÀ NGUỒN DỮ LIỆU DUY NHẤT. TUYỆT ĐỐI KHÔNG viết lại, rút gọn, dịch lại hay "sáng tác" thêm bất kỳ đề bài, lời giải, đáp án nào. Nếu cần chuỗi giao diện thì lấy từ UI_STRINGS trong file.
+- Toàn bộ lý thuyết, SGK tương tác, đề luyện tập, bảng công thức, bảng từ vựng đều hiển thị NGAY khi bấm, không gọi AI, không có màn hình chờ/loading giả.
+- Chỉ DUY NHẤT Tab 5 (Gia sư AI) được gọi Gemini API. Dùng cơ chế API key mà AI Studio Build cung cấp sẵn; không hard-code khoá trong mã.
+- Các export trong file dữ liệu: LESSON_META, UI_STRINGS, THEORY_SECTIONS, FORMULA_SHEET, GLOSSARY, FORMULA_READING, SGK_ITEMS, QUIZ, TUTOR_CONTEXT. Mọi chuỗi văn bản có dạng { vi, en } → hiển thị theo ngôn ngữ đang chọn.
+
+=====================================================================
+1. THÀNH PHẦN HIỂN THỊ CÔNG THỨC (KaTeX) – LÀM ĐÚNG TỪNG ĐIỂM
+=====================================================================
+Tạo component <RichText text="..."/> và <Math tex="..." display={false}/> dùng chung toàn app.
+
+1.1 Phân tích chuỗi: tách theo $$...$$ (công thức khối) và $...$ (công thức nội tuyến). Bỏ qua "\$" (đô la thoát). Xuống dòng thật trong chuỗi = xuống dòng/đoạn mới. Dòng liên tiếp bắt đầu bằng "|" là BẢNG: dòng đầu là tiêu đề, các ô cách nhau bởi "|", mỗi ô có thể chứa $...$; vẽ thành <table> có viền nhẹ, cuộn ngang được trên điện thoại.
+1.2 Hiển thị nội tuyến (QUAN TRỌNG – sửa lỗi cắt xén chỉ số dưới và lệch dòng):
+   - Công thức nội tuyến ngắn render bằng katex.renderToString(..., { throwOnError: false, strict: false }) và gắn vào <span> thường (display: inline).
+   - TUYỆT ĐỐI KHÔNG bọc công thức nội tuyến bằng khung có "overflow-x: auto", "overflow: hidden", "inline-block" hay class "align-middle". Không đặt max-width, không đặt line-height cố định nhỏ hơn 1.6 cho đoạn văn chứa công thức, để các chỉ số dưới (x₁, x₂, f(x₁)) không bị cắt và công thức thẳng hàng với chữ xung quanh theo đường cơ sở (baseline) mặc định.
+   - Chỉ công thức KHỐI ($$...$$) mới được đặt trong khung có overflow-x: auto (kèm padding trên/dưới ~4px để không cắt chỉ số) để cuộn ngang khi quá rộng.
+1.3 Chuẩn hoá trước khi render (hàm normalizeTex): tự động đổi \lim_{...} thành \lim\limits_{...} (regex: /\\lim(?!\\limits)\s*_/g → "\\lim\\limits_"), để phần "x → a" hiển thị ngay bên dưới chữ lim đúng chuẩn sách giáo khoa, kể cả trong công thức nội tuyến. (Bài này không có ký hiệu giới hạn nhưng bộ render vẫn phải xử lý đúng như trên, vì các bài sau có dùng.)
+1.4 Dấu phẩy thập phân: dữ liệu đã viết sẵn 0{,}75 và 1{,}025 (tiếng Việt), 0.75 và 1.025 (tiếng Anh). Không tự ý đổi.
+1.5 Nhớ import "katex/dist/katex.min.css". CSS: .katex { font-size: 1.05em; } ; .katex-display { margin: 0.5em 0; }.
+1.6 Nếu KaTeX báo lỗi một công thức, hiển thị nguyên văn công thức màu đỏ nhạt chứ không làm sập trang.
+1.7 Bài này có nhiều công thức “cao” và nhiều ký hiệu tập hợp: $\left(\dfrac{1}{2}\right)^x$, $y = 8^{\frac{x}{3}}$, $\log_{\frac{1}{2}} x$, $\log_{2^{-2}} x$, $\mathbb{R} \setminus \{-3\}$, $(0; +\infty)$, $e^{-0{,}015t}$, $\ln(t + 1)$. Vì vậy: đoạn văn chứa công thức nội tuyến dùng line-height ≥ 1.75 và padding-block nhỏ để chỉ số trên/dưới và phân số không bị cắt hay chồng lên dòng khác; không đặt overflow hay chiều cao cố định lên công thức nội tuyến. Kiểm tra bằng các công thức vừa nêu.
+
+=====================================================================
+2. KHUNG ỨNG DỤNG (HEADER, NGÔN NGỮ, ĐIỀU HƯỚNG)
+=====================================================================
+- Header cố định: tên bài (LESSON_META.title), nút bật/tắt ngôn ngữ "VI | EN" (1 nhấp là đổi toàn bộ app ngay lập tức, nhớ lựa chọn trong localStorage), nút "Công thức cần nhớ" (mở ngăn trượt – xem mục 7), cỡ chữ A−/A+, chế độ sáng/tối.
+- Chỉ ở chế độ English, header có thêm nút "Glossary" (bảng tra từ vựng – mục 8) và hiện các nút Nghe/Đọc kiểm tra ở nhiều nơi.
+- 5 tab chính (nhãn lấy từ UI_STRINGS tab1…tab5): Lý thuyết · Phòng thí nghiệm · SGK tương tác · Luyện tập · Gia sư AI. Trên điện thoại hiển thị thanh tab cuộn ngang hoặc thanh điều hướng dưới màn hình.
+- Số trang: chỉ dùng số trang in ở chân trang SGK, từ trang 16 đến trang 19, đúng thứ tự tăng dần. Hiển thị dạng thẻ nhỏ "Trang 5" / "Page 5". KHÔNG sắp xếp lại: dữ liệu đã theo đúng thứ tự trang 16 → 17 → 18 → 19. Mục "HĐ2 (tr.16–17)" nằm ở trang 16 theo đúng dữ liệu. Số trang dùng nhãn in ở chân trang sách (16–19).
+- Mỗi bài tập có nhãn mức độ (LEVEL: Cơ bản / Chuẩn / Nâng cao) để học sinh tự chọn bài hợp sức.
+
+=====================================================================
+3. TAB 1 – LÝ THUYẾT & MẸO TRÁNH BẪY (dữ liệu: THEORY_SECTIONS)
+=====================================================================
+Đầu tab: thẻ giới thiệu bài (tên bài, chương), thuật ngữ (terms), kiến thức – kĩ năng (skills) gọn trong một khối gập được.
+Dưới đó là bảng "Công thức cần nhớ" rút gọn (FORMULA_SHEET) dạng thẻ gập từng nhóm.
+Sau đó 4 mục theo THEORY_SECTIONS (theo thứ tự trang 16, 16–17, 18–19, 19). Mỗi mục là một thẻ gồm, theo thứ tự:
+  (1) tiêu đề + thẻ trang (pages);
+  (2) khung "Hiểu nhanh" (simple) màu xanh dịu;
+  (3) danh sách theory (định nghĩa, tính chất, ví dụ, chú ý);
+  (4) khung "Mẹo tránh bẫy" (pitfall) màu vàng cam;
+  (5) CANVAS TƯƠNG TÁC theo trường canvas của mục (dùng bộ vẽ đồ thị và bộ tính biểu thức an toàn ở mục 4 và 5):
+
+  canvas = "growth" (Mở đầu – Tăng trưởng mũ, tr.16):
+    - Thanh trượt/ô nhập: P (mặc định 97,34 triệu), tỉ lệ r (−3%…+3%, bước 0,01%, mặc định 0,91%), số năm t (0–60, mặc định 30) và nhãn năm = 2020 + t.
+    - Hiển thị A = P·e^(rt) với số thay vào bằng KaTeX và kết quả làm tròn 2 chữ số thập phân (mặc định 127,90 triệu người ở năm 2050).
+    - Biểu đồ đường A(t) từ 2020 đến 2080, đánh dấu điểm đang chọn; khi r < 0 hiển thị nhãn "phân rã" và đường đi xuống.
+  canvas = "exp-fn" (Mục 1 – Hàm số mũ, tr.16–17):
+    - Thanh trượt cơ số a (0,1–5, bước 0,1, a ≠ 1; khi trượt qua 1 thì nhảy qua) mặc định 2. Vẽ đồ thị y = a^x trên [−4; 4], đánh dấu hai điểm (0; 1) và (1; a), nền đồ thị tô sáng nửa mặt phẳng phía dưới trục hoành để thấy đồ thị luôn nằm phía trên.
+    - Thẻ kết luận bằng KaTeX: tập xác định ℝ; tập giá trị (0; +∞); a > 1 → "đồng biến", 0 < a < 1 → "nghịch biến".
+    - Công tắc "So sánh với y = (1/a)^x": vẽ thêm đồ thị thứ hai (đối xứng qua trục tung).
+    - Khối "Danh sách thẻ giá trị" (không kẻ bảng): x = −3…3 và y = a^x.
+    - Khối "Đây có phải hàm số mũ?": lần lượt hiện các hàm của câu hỏi tr.16: (√2)^x, 2^(−x), 8^(x/3), x^(−2) cùng 3^x, (1/3)^x, x²; học sinh chọn "Là hàm số mũ / Không", nếu đúng chọn thêm cơ số; phản hồi ngay bằng lời giải ngắn (lấy từ mục "ch1" của SGK_ITEMS).
+  canvas = "log-fn" (Mục 2 – Hàm số lôgarit, tr.18–19):
+    - Thanh trượt cơ số a (như trên) mặc định 2. Vẽ đồ thị y = log_a x trên (0; 10], đánh dấu (1; 0) và (a; 1), tô sáng nửa mặt phẳng bên trái trục tung để thấy đồ thị luôn nằm bên phải.
+    - Thẻ kết luận: tập xác định (0; +∞); tập giá trị ℝ; a > 1 đồng biến, 0 < a < 1 nghịch biến.
+    - Công tắc "Vẽ cùng y = a^x và đường y = x" (nhãn "Mở rộng"): vẽ cả hàm số mũ cùng cơ số và đường thẳng y = x để thấy hai đồ thị đối xứng nhau qua y = x.
+    - Khối "Đây có phải hàm số lôgarit?": log_√3 x, log_(2^(−2)) x, log_x 2, log_(1/x) 5 (mục "ch2").
+    - Khối "Tìm tập xác định của y = log f(x)": ô nhập f(x) (ví dụ |x+3|, 4-x^2, x-1); app quét x trong [−10; 10] và tô trên trục số các khoảng có f(x) > 0, báo kết luận bằng KaTeX (ví dụ ℝ \ {−3}, (−2; 2), (1; +∞)). Nút mẫu: Bài 6.17a, 6.17b.
+  canvas = "models" (Ứng dụng, tr.19) – ba tab nhỏ:
+    - "Tăng trưởng": A = P·e^(rt) như canvas "growth" (rút gọn).
+    - "Phân rã": m(t) = 13·e^(−0,015t), thanh trượt t (0–200 ngày); hiển thị giá trị, đánh dấu t = 45 (≈ 6,62 kg) và thời điểm còn một nửa t = ln2 / 0,015 ≈ 46,2 ngày.
+    - "Khả năng nhớ": M(t) = 75 − 20·ln(t + 1), thanh trượt t (0–12 tháng); hiển thị giá trị, đánh dấu t = 6 (≈ 36,08%).
+Mọi canvas dùng <canvas> hoặc <svg>; chuột + cảm ứng; có nút "Đặt lại"; mỗi canvas có dòng chú thích ngắn 1–2 câu bằng ngôn ngữ đang chọn. Bố cục canvas và danh sách phải vừa màn hình 360px, không cuộn ngang trang.
+
+=====================================================================
+4. TAB 2 – PHÒNG THÍ NGHIỆM HÀM SỐ MŨ – LÔGARIT (Canvas/SVG)
+=====================================================================
+Năm công cụ tự do cho học sinh khám phá (mỗi công cụ là một thẻ gập được):
+(a) Máy vẽ đồ thị: tối đa 3 ô nhập hàm số (ví dụ 2^x; (1/2)^x; logb(2, x); log(x); ln(4-x^2)), mỗi hàm một màu; vẽ trên mặt phẳng toạ độ có lưới, trục có nhãn, kéo để dịch chuyển, nút +/− hoặc hai ngón để phóng to/thu nhỏ, nút "Đặt lại". Chạm vào đồ thị để hiện toạ độ (x; y). Có danh sách thẻ giá trị (không kẻ bảng) cho các hàm tại x = −3…3 (hoặc tại các luỹ thừa của cơ số với hàm lôgarit).
+(b) Tìm tập xác định: ô nhập f(x) và chọn dạng y = log f(x) / y = ln f(x) / y = a^f(x) / y = căn; app quét x trong [−10; 10] để tìm các khoảng có nghĩa, tô trên trục số và đưa kết luận bằng KaTeX. Nút mẫu: Bài 6.17a (|x+3|), Bài 6.17b (4−x²).
+(c) Khảo sát đồng biến/nghịch biến: nhập cơ số a (cho phép phân số 1/3, sqrt(2)) và chọn hàm số mũ / hàm số lôgarit; app xếp mẫu x tăng dần, kiểm tra y tăng hay giảm và kết luận "đồng biến / nghịch biến" kèm tập xác định, tập giá trị và hai điểm đặc biệt ((0; 1), (1; a) hoặc (1; 0), (a; 1)). Báo lỗi khi a ≤ 0 hoặc a = 1.
+(d) Tăng trưởng – phân rã: nhập P, r (có thể âm), t; hiển thị A = P·e^(rt), thời gian gấp đôi ln2 / r (r > 0) hoặc thời gian giảm một nửa ln2 / |r| (r < 0). Nút mẫu: dân số Việt Nam (tr.16), Bài 6.18, Bài 6.19 (hàm M(t) = 75 − 20·ln(t + 1)).
+(e) Xem thêm (kiến thức mở rộng, ghi nhãn "Mở rộng"): vẽ y = a^x, y = log_a x và y = x để thấy hai đồ thị đối xứng nhau qua đường y = x; thanh trượt a.
+Mọi kết quả có nút "Chép công thức" (copy LaTeX).
+- Bộ tính biểu thức an toàn (dùng chung cho Tab 1, 2, 3): tự viết bộ phân tích biểu thức hỗ trợ + − * / ^ (kết hợp phải; ^ ưu tiên hơn dấu trừ đơn ngôi, ví dụ -x^2 = -(x^2)), dấu ngoặc, biến x, y, t, a, hằng số e và pi, hàm sqrt(), root(n, x), abs(), exp(x), log(x) (cơ số 10), lg(x), ln(x), logb(a, M) (cơ số a, số M; tính bằng ln M / ln a); chấp nhận dấu phẩy thập phân. Luật toán học: log/ln/logb của số ≤ 0 → không có giá trị (khi vẽ thì bỏ điểm đó, không báo lỗi); cơ số của logb phải dương và khác 1; 0 với số mũ ≤ 0 → lỗi; cơ số âm chỉ được nâng lên số mũ nguyên; root(n, x) với n chẵn và x < 0 → lỗi. KHÔNG dùng eval hay new Function.
+
+=====================================================================
+5. TAB 3 – SGK TƯƠNG TÁC (dữ liệu: SGK_ITEMS, 16 mục, trang 16 → 19)
+=====================================================================
+- Sắp xếp và nhóm theo trang tăng dần: Trang 16, 17, 18, 19 (mỗi trang đều có ít nhất một mục). Có thanh lọc nhanh theo trang, theo loại (Khởi động, HĐ, Câu hỏi, Ví dụ, Luyện tập, Vận dụng, Bài tập) và theo mức độ.
+- Mỗi mục là một thẻ: tên (name) + thẻ trang + nhãn mức độ + đề bài (problem, hiển thị bằng RichText) + các nút:
+   • "Gợi ý từng bước": mỗi lần bấm hiện thêm MỘT dòng của hint (hint tách theo dòng). Nút đổi thành "Gợi ý tiếp"; hết thì tắt nút.
+   • "Lời giải chi tiết": hiện NGAY toàn bộ solution, mỗi dòng là một bước/ý, có đánh số thứ tự mềm.
+   • "Xem đồ thị": chỉ có ở mục có trường plots (hd2, vd1, lt1, hd4, vd2, bt-6-15, bt-6-16). Mở khung vẽ đồ thị theo đặc tả bên dưới. Mục có nhiều đồ thị (bt-6-15, bt-6-16) hiện lần lượt, mỗi đồ thị một thẻ có tiêu đề (plots[i].title).
+- ĐẶC TẢ VẼ ĐỒ THỊ từ dữ liệu (Plot): khung vuông tỉ lệ ổn định, rộng tối đa 100% màn hình (không cuộn ngang). Vẽ lưới nhạt, hai trục có mũi tên và nhãn số nguyên trên xRange, yRange (đúng phạm vi cho sẵn). Với mỗi curve: lấy khoảng 400 điểm trong [from; to] và tính expr bằng bộ tính biểu thức an toàn (biến x); bỏ qua điểm không xác định; cắt đường ở biên yRange. Nếu openFrom hoặc openTo là true thì KHÔNG vẽ điểm đúng ở đầu mút đó (bắt đầu từ from + 1e-4, như hàm lôgarit tại x → 0⁺); không vẽ vòng tròn rỗng. Với points: vẽ chấm tròn, đường chấm chấm vuông góc xuống hai trục và nhãn toạ độ (x; y) viết gọn (phân số khi y là phân số đẹp). Dưới đồ thị là chú thích (curves[i].label). Chạm/rê vào đường để xem (x; y).
+- Chế độ "Tự vẽ cùng em" (chỉ ở mục có plots): học sinh chạm lên mặt phẳng để đặt các điểm theo bảng giá trị; nút "Kiểm tra" báo điểm nào đúng/sai (sai số 0,15 đơn vị lưới, tô xanh + ✓ hoặc đỏ + ✗) rồi nút "Hiện đường cong" vẽ đồ thị thật.
+- Mục liên kết với canvas/công cụ: "mo-dau", "vdung1" → nút "Mở thí nghiệm tăng trưởng" (canvas "growth"); "ch1" → "Luyện nhận dạng hàm số mũ" (canvas "exp-fn"); "ch2" → "Luyện nhận dạng hàm số lôgarit" (canvas "log-fn"); "bt-6-17" → "Mở công cụ tìm tập xác định" (công cụ (b) ở Tab 2); "bt-6-18", "bt-6-19" → "Mở mô hình" (canvas "models").
+- teacherNote là ghi chú cho giáo viên: KHÔNG hiển thị cho học sinh (có thể bật bằng tham số URL ?teacher=1).
+- Chế độ English: mỗi thẻ có nút "Listen to problem" và "Listen to solution" (xem mục 9).
+- Ô tích "Tôi đã hiểu bài này" lưu vào localStorage; thanh tiến độ ở đầu tab.
+
+=====================================================================
+6. TAB 4 – LUYỆN TẬP KIỂM TRA CÓ SẴN (dữ liệu: QUIZ)
+=====================================================================
+Cấu trúc 3 phần, câu hỏi cố định theo dữ liệu (không sinh bằng AI). Nhãn mức độ: nb = Nhận biết/Recall; th = Thông hiểu/Comprehension; vd = Vận dụng/Application (lấy từ UI_STRINGS lv_nb, lv_th, lv_vd).
+PHẦN I – Trắc nghiệm nhiều lựa chọn (multipleChoice, 6 câu: 3 Nhận biết + 3 Thông hiểu):
+   - Hiển thị 4 phương án A, B, C, D (có thể xáo thứ tự nhưng phải ánh xạ đúng correctIndex). Chọn xong bấm "Chấm điểm" (hoặc chọn là báo ngay – cho học sinh bật/tắt chế độ này). Sau khi chấm, tô xanh đáp án đúng, đỏ đáp án sai đã chọn, hiện explanation.
+PHẦN II – Trắc nghiệm Đúng/Sai (trueFalse, 2 câu lớn, mỗi câu 4 ý a, b, c, d; câu 1 Thông hiểu, câu 2 Vận dụng – bài toán phân rã chất phóng xạ):
+   - Mỗi ý có hai nút "Đúng" / "Sai" (chọn lại được trước khi chấm).
+   - Chấm điểm theo quy tắc chuẩn cho MỖI câu lớn: đúng 1 ý → 0,1 điểm; đúng 2 ý → 0,25 điểm; đúng 3 ý → 0,5 điểm; đúng cả 4 ý → 1 điểm. Hiển thị rõ "Bạn đúng x/4 ý → y điểm".
+   - Sau khi chấm: từng ý hiện đúng/sai và explanation riêng của ý đó.
+PHẦN III – Trả lời ngắn (shortAnswer, 4 câu: 2 Thông hiểu + 2 Vận dụng):
+   - Ô nhập số. Chuẩn hoá đáp án trước khi so sánh: bỏ khoảng trắng; dấu "," → "."; "−" (dấu trừ Unicode) → "-"; hỗ trợ phân số "a/b" (tính ra số thực); so sánh số với sai số ≤ 0,01 hoặc khớp một chuỗi trong acceptedAnswers.
+   - Bấm "Kiểm tra" → báo đúng/sai ngay và HIỆN lời giải chi tiết (explanation) kể cả khi sai; cho nút "Làm lại".
+Tổng kết cuối tab: điểm từng phần và tổng quy về thang 10 = (điểm đạt được / tổng điểm tối đa) × 10; nút "Làm lại toàn bộ". Điểm mỗi phần: Phần I mỗi câu 0,25 điểm; Phần II theo bậc ở trên; Phần III mỗi câu 0,5 điểm.
+
+=====================================================================
+7. BẢNG TÓM TẮT CÔNG THỨC CẦN NHỚ (dữ liệu: FORMULA_SHEET)
+=====================================================================
+- Ngăn trượt (drawer) mở từ header ở mọi tab, và bản rút gọn ở đầu Tab 1.
+- Mỗi nhóm một thẻ; mỗi dòng gồm tên công thức, công thức (tex, hiển thị khối nếu dài như dòng "Tính chất" của luỹ thừa), ghi chú (note).
+- Có nút "Sao chép LaTeX" và nút "In / Lưu PDF" (window.print với CSS in gọn một trang).
+- Ở chế độ English dòng nào cũng có nút 🔊 đọc tên công thức (chỉ đọc tên, xem mục 9).
+
+=====================================================================
+8. CHẾ ĐỘ ENGLISH – BẢNG TRA CỨU NGÔN NGỮ (dữ liệu: GLOSSARY, FORMULA_READING)
+=====================================================================
+Khi bật English, hiện nút "Glossary". Mở ra một ngăn lớn (trên điện thoại: toàn màn hình) có:
+ (a) Ô tìm kiếm (tìm theo tiếng Anh hoặc tiếng Việt, không phân biệt dấu) và bộ lọc theo nhóm cat: function / graph / models / tasks.
+ (b) DANH SÁCH THẺ, TUYỆT ĐỐI KHÔNG DÙNG <table>, KHÔNG KẺ BẢNG và không cuộn ngang (để hiện đủ trên màn hình điện thoại 360px). Mỗi từ (42 từ) là một thẻ xếp dọc, một cột, gồm 6 thông tin, mỗi thông tin một dòng có nhãn nhỏ phía trước:
+      1. English term – chữ đậm, cỡ lớn (term)
+      2. IPA – (ipa), dùng class .ipa (xem 8.1)
+      3. Cách đọc bồi – (viRead)
+      4. Tiếng Việt – (vi)
+      5. 🔊 Nghe – nút lớn (≥ 44px)
+      6. 🎤 Đọc để kiểm tra – nút lớn (≥ 44px); kết quả (% và từ tô xanh/đỏ) hiện ngay dưới nút trong thẻ
+   Bấm vào tên từ để mở rộng ví dụ (example + exampleVi) có nút "Nghe câu ví dụ". Văn bản dài phải tự xuống dòng (overflow-wrap: anywhere), không để tràn ngang.
+ (c) Mục "Reading formulas aloud" lấy từ FORMULA_READING, cũng là danh sách thẻ (không kẻ bảng): công thức (tex, hiển thị KaTeX khối, cuộn ngang trong khung riêng nếu quá rộng) → câu đọc tiếng Anh (say) → gợi ý tiếng Việt (vi) → hàng nút 🔊 🎤.
+ (d) Mục "Quick phrases": các câu thường dùng khi làm bài viết sẵn trong app, có 🔊 🎤: "Draw the graph of the function.", "Find the domain of the function.", "Complete the table of values.", "The function is increasing when the base is greater than one.", "The function is decreasing when the base is between zero and one.", "The graph passes through the point zero, one.", "The graph lies above the x-axis.", "Round the result to two decimal places."
+Hành vi nút:
+ - 🔊 Nghe: dùng window.speechSynthesis, lang "en-US", chọn giọng en-US có sẵn; điều khiển tốc độ chậm (0.8) / bình thường (1.0); bấm lần nữa để dừng; đọc xong thì tự trả trạng thái.
+ - 🎤 Đọc để kiểm tra: dùng Web Speech API SpeechRecognition (webkitSpeechRecognition), lang "en-US", một lượt nhận dạng. Sau đó so sánh với câu mẫu: chuẩn hoá chữ thường, bỏ dấu câu, tách từ, tính độ khớp theo từng từ (Levenshtein theo từ hoặc khớp theo thứ tự). Hiển thị điểm % và tô xanh các từ đúng, đỏ các từ thiếu/sai (kèm ✓/✗, không chỉ dùng màu); ≥ 80% hiện "Great!". Cho phép thử lại, hiển thị đúng chữ máy nghe được ("Bạn đã nói: ...").
+ - Nếu trình duyệt không có SpeechRecognition (ví dụ Firefox, Safari cũ): ẩn/tắt nút 🎤 và hiện thông báo UI_STRINGS.speechUnsupported; nút 🔊 vẫn hoạt động. Xin quyền micro rõ ràng và xử lý từ chối quyền bằng thông báo thân thiện.
+Ở chế độ Tiếng Việt: các nút nghe/đọc tiếng Anh và bảng Glossary được ẩn để giao diện gọn.
+
+8.1 FONT HIỂN THỊ IPA (bắt buộc, để không lỗi ô vuông/chữ lệch trên điện thoại):
+ - Mọi chuỗi IPA (ipa trong GLOSSARY) đặt trong <span class="ipa" lang="en-fonipa"> ... </span>.
+ - Nạp font bằng thẻ <link> trong index.html: https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&family=Gentium+Plus&display=swap (có display=swap; không chặn hiển thị trang). Noto Sans phủ đủ ký tự IPA (ə ɪ ʊ ʌ ɔ ɑ æ ʒ ʃ θ ð ŋ ˈ ˌ ː).
+ - CSS: .ipa { font-family: "Noto Sans", "Gentium Plus", "Charis SIL", "DejaVu Sans", "Segoe UI", "Arial Unicode MS", sans-serif; font-style: normal; font-variant-ligatures: none; font-synthesis: none; font-size: 1.05em; line-height: 1.6; letter-spacing: 0.01em; word-break: break-word; }
+ - KHÔNG dùng font monospace và KHÔNG dùng font của chữ tiếng Việt (ví dụ font chữ viết tay/trang trí) cho IPA; KHÔNG in nghiêng IPA (in nghiêng làm lệch dấu trọng âm ˈ ˌ).
+ - Hàm normalizeIpa(s) trước khi hiển thị: bỏ mọi dấu ghép U+0300–U+036F (ví dụ t̬ → t), đổi "ɚ" → "ər" và "ɝ" → "ɜr", để tránh ký tự dễ lỗi. Dữ liệu đã được viết theo hướng này nên hàm chỉ là lớp bảo hiểm.
+ - Kiểm thử bằng các từ có ký tự khó: "exponential function" /ˌek.spoʊˈnen.ʃəl ˈfʌŋk.ʃən/ (ʃ, ŋ, ʌ), "logarithmic function" /ˌlɔː.ɡəˈrɪð.mɪk/ (ð, ɔː, ɡ), "domain" /doʊˈmeɪn/, "radioactive substance" (æ, ʌ). Không được hiện ô vuông □ trên Android lẫn iOS.
+
+=====================================================================
+9. NGHE ĐỀ TOÁN VÀ LỜI GIẢI (CHỈ Ở CHẾ ĐỘ ENGLISH)
+=====================================================================
+- Ở Tab 1 (mỗi khối lý thuyết), Tab 3 (mỗi bài), Tab 4 (mỗi câu và phần giải thích): thêm các nút "🔊 Listen to problem", "🔊 Listen to solution", "⏹ Stop". Có thanh chọn tốc độ 0.8× / 1× / 1.2×.
+- Đọc theo từng đoạn (mỗi dòng của solution là một đoạn, có thanh tiến độ và đoạn đang đọc được tô nền nhạt); bảng (|...|) đọc theo từng hàng "column label: value".
+- Vì trình đọc không hiểu LaTeX, BẮT BUỘC viết hàm latexToSpeech(tex) chuyển công thức thành lời tiếng Anh TRƯỚC khi đưa cho speechSynthesis. Quy tắc tối thiểu:
+   f(x) → "f of x"; S(x), T(x), g(x) → "S of x", "T of x", "g of x" (chữ cái hàm đứng trước dấu ngoặc có biến bên trong)
+   x^2 → "x squared"; x^3 → "x cubed"; x^{n} → "x to the power n"; x_1 → "x sub one"; x_{12} → "x sub twelve"
+   \sqrt{A} → "the square root of A"; \dfrac{A}{B}, \frac{A}{B} → "A over B"; \frac{1}{2} → "one half"
+   = → "equals"; \ne → "is not equal to"; < → "is less than"; > → "is greater than"; \le → "is less than or equal to"; \ge → "is greater than or equal to"
+   + → "plus"; - → "minus" (đầu biểu thức hoặc sau dấu mở: "negative"); \cdot, \times → "times"; \pm → "plus or minus"
+   \in → "belongs to"; \notin → "does not belong to"; \forall → "for all"; \exists → "there exists"; \Rightarrow → "implies"; \iff → "if and only if"; \to → "goes to"
+   \mathbb{R} → "the set of real numbers"; \setminus → "excluding"; \infty → "infinity"; +\infty → "plus infinity"; -\infty → "minus infinity"
+   Khoảng: [a; b] → "the closed interval from a to b"; (a; b) → "the open interval from a to b"; [a; b) → "the interval from a, included, to b, excluded"; (a; b] → "the interval from a, excluded, to b, included"; [a; +\infty) → "the interval from a, included, to plus infinity"; (-\infty; a) → "the interval from minus infinity to a, excluded". Nhận biết "khoảng" khi trong ngoặc có dấu ";" và đứng sau "in", "on", "=" hoặc đầu biểu thức; còn "chữ cái + (biểu thức)" là hàm số.
+   Tập hợp \{...\} → "the set containing ..."; ; → "and" khi liệt kê trong tập hợp, hoặc ngắt nhịp ngắn trong khoảng.
+   Số thập phân: "57.9" → "fifty-seven point nine"; "1.678" → "one point six seven eight"; "83.9" → "eighty-three point nine".
+   Đơn vị: \mu\text{g/m}^3 → "micrograms per cubic meter"; \text{kWh} → "kilowatt hours"; \text{m} → "meters"; \text{m}^2 → "square meters"; \text{km} → "kilometers"; \text{s} → "seconds"; \text{m/s} → "meters per second".
+   \cases / \begin{cases}: đọc "defined piecewise: " rồi từng dòng "A, if B".
+   \widehat, \triangle... (nếu có) → bỏ qua hoặc đọc đơn giản; ký hiệu không nhận biết thì đọc im lặng chứ không đọc "backslash...".
+   ✓ → "correct"; ✗ → "incorrect"; "•" → ngắt hơi.
+   BỔ SUNG CHO BÀI HÀM SỐ MŨ – LÔGARIT (bắt buộc có trong latexToSpeech; vẫn giữ các quy tắc luỹ thừa, căn, lôgarit, e, ln đã nêu ở trên):
+   y = a^x → "y equals a to the power x"; y = 2^{-x} → "y equals two to the power negative x"; y = \left(\dfrac{1}{2}\right)^x → "y equals, one half, all to the power x"; y = 8^{\frac{x}{3}} → "y equals eight to the power x over three"; y = \log_a x → "y equals log base a of x"; y = \log_{\frac{1}{2}} x → "y equals log base one half of x".
+   Tập hợp và khoảng: \mathbb{R} → "the set of real numbers"; D = \mathbb{R} → "the domain D is the set of real numbers"; (0; +\infty) → "the open interval from zero to plus infinity"; (-2; 2) → "the open interval from negative two to two"; \mathbb{R} \setminus \{-3\} → "the set of real numbers except negative three"; \ne → "is not equal to"; \in → "belongs to"; "tập xác định / tập giá trị" → "domain / range".
+   Điểm: (0; 1) → "the point zero comma one"; (a; 1) → "the point a comma one"; \left(\dfrac{1}{8}; -3\right) → "the point one eighth comma negative three". |x + 3| → "the absolute value of x plus three"; f(x) → "f of x"; \ln(t + 1) → "natural log of, t plus one"; e^{-0{,}015t} / e^{-0.015t} → "e to the power negative zero point zero one five t"; \approx → "is approximately".
+   Với đề bài có bảng giá trị (bảng trong đề): đọc từng cột theo dạng "when x equals ..., y equals ...", không đọc dấu "|".
+   Viết thêm 10 test cho latexToSpeech, gồm: y = 2^{-x}; y = \left(\dfrac{1}{2}\right)^x; y = 8^{\frac{x}{3}}; y = \log_{\frac{1}{2}} x; D = (0; +\infty); \mathbb{R} \setminus \{-3\}; A = Pe^{rt}; m(t) = 13e^{-0.015t}; M(t) = 75 - 20\ln(t + 1); y = \ln(4 - x^2).
+- Cho phép từng mục dữ liệu có thể có trường "speech" tuỳ chọn ghi đè (nếu có thì dùng thay cho kết quả chuyển đổi).
+- Viết kèm 8 test nhỏ cho latexToSpeech trong console của file test (không hiển thị cho học sinh).
+
+=====================================================================
+10. TAB 5 – GIA SƯ AI HỖ TRỢ HỎI ĐÁP (duy nhất tab dùng Gemini)
+=====================================================================
+- Khung chat: bong bóng tin nhắn, hiển thị công thức bằng RichText/KaTeX (hỗ trợ cả $...$ và $$...$$ trong câu trả lời), nút sao chép từng tin nhắn, chỉ báo "đang soạn".
+- Ô nhập công thức toán: phía trên ô nhập có THANH KÝ HIỆU bấm chèn LaTeX tại con trỏ: số mũ ^{ }, chỉ số _{ }, phân số \dfrac{}{}, căn \sqrt{}, lôgarit cơ số bất kì \log_{a} , lôgarit thập phân \log, lôgarit tự nhiên \ln, số e, α \alpha, ≈ \approx, ≥ \ge, ≤ \le, ≠ \ne, ⇔ \iff, ⇒ \Rightarrow, ∈ \in, ℝ \mathbb{R}, ∞ \infty, giới hạn \lim_{x \to +\infty}, giá trị tuyệt đối | |, ×, ·, (  ), { }. Có khung XEM TRƯỚC công thức trực tiếp bằng KaTeX khi gõ trong $...$. Cho học sinh gõ thẳng dạng văn bản (log_2(8), logb(2, 8), ln(x), log(x), e^(t*r), x^(1/3), x>=2) và app tự chuyển sang LaTeX khi gửi (logb(2, 8) → \log_{2} 8, ln(x) → \ln x, e^(t*r) → e^{tr}).
+- Gợi ý nhanh (chips): "Hàm số mũ là gì?", "Khi nào hàm số mũ đồng biến?", "Cách tìm tập xác định của hàm lôgarit", "Cách vẽ đồ thị y = log_a x", "Giúp mình làm bài 6.17" (EN: "What is an exponential function?", "When is an exponential function increasing?", "How do I find the domain of a log function?", ...). Chọn bài từ SGK_ITEMS để "Hỏi gia sư về bài này" (gửi sẵn đề bài).
+- Gọi Gemini bằng SDK @google/genai (hoặc cách AI Studio Build cung cấp) với model mặc định mới nhất của AI Studio. systemInstruction gồm: vai trò gia sư Toán 11 KNTT thân thiện; phạm vi TUTOR_CONTEXT.scope; ngôn ngữ trả lời THEO ngôn ngữ đang chọn trên giao diện (VI hoặc EN); phương pháp GỢI MỞ TỪNG BƯỚC: (1) hỏi lại học sinh đã nghĩ tới đâu, (2) đưa gợi ý nhỏ, (3) chỉ đưa lời giải đầy đủ khi học sinh bấm nút "Cho mình xem lời giải" hoặc sau 2 lượt gợi ý mà vẫn bí; câu trả lời ngắn, chia bước, có ví dụ số; công thức luôn viết LaTeX trong $...$; nếu kiến thức vượt chương trình (TUTOR_CONTEXT.outOfScopeNote) thì nói rõ là mở rộng; không bịa số liệu SGK, nếu không chắc thì nói không chắc; ưu tiên lời giải theo cách SGK dạy; từ chối lịch sự các câu hỏi ngoài Toán.
+- Nếu đang ở chế độ English và học sinh gõ tiếng Việt thì gia sư vẫn hiểu và trả lời song ngữ ngắn (câu chính tiếng Anh + giải thích ngắn tiếng Việt).
+- LƯU LỊCH SỬ HỘI THOẠI: lưu mọi cuộc trò chuyện vào localStorage (khoá riêng cho app). Cột bên (hoặc ngăn trượt trên điện thoại) liệt kê các cuộc hội thoại theo ngày, tự đặt tên từ câu hỏi đầu; mở lại để ôn tập và tiếp tục chat; đổi tên, xoá từng cuộc, xoá tất cả (có hỏi xác nhận); nút "Xuất ra file .txt".
+- Xử lý lỗi thân thiện (hết quota, mất mạng): thông báo ngắn, cho thử lại; các tab khác vẫn dùng bình thường vì dữ liệu có sẵn.
+
+=====================================================================
+11. TRẢI NGHIỆM CHO NHIỀU ĐỐI TƯỢNG HỌC SINH
+=====================================================================
+- Học sinh cần củng cố: bắt đầu bằng khung "Hiểu nhanh" và bài mức Cơ bản; lời giải chia bước nhỏ.
+- Học sinh khá/giỏi: lọc "Nâng cao" (Bài 6.17, 6.18, 6.19 và các câu hỏi nhận dạng hàm số) và phần mở rộng trong lời giải.
+- Màu tương phản tốt (đạt AA), cỡ chữ điều chỉnh được, nút đủ lớn cho điện thoại (≥ 44px), hỗ trợ bàn phím (Tab/Enter), thẻ aria-label cho các nút, không dùng màu là cách duy nhất để báo đúng/sai (kèm biểu tượng ✓/✗).
+- Giữ nguyên mọi dấu tiếng Việt; không để chữ tràn khung trên màn hình 360px.
+
+=====================================================================
+12. KIỂM TRA TRƯỚC KHI BÀN GIAO (tự rà soát)
+=====================================================================
+[ ] File dữ liệu được chép nguyên văn vào src/data/lessonData.ts (từ file .txt), app chạy không lỗi biên dịch.
+[ ] 5 tab chạy được, nút VI/EN đổi tức thì toàn app, nhớ lựa chọn.
+[ ] Tab 1 có 4 mục (growth, exp-fn, log-fn, models), mỗi mục có canvas tương tác chạy được trên điện thoại; các khối nhận dạng hàm số cho phản hồi đúng.
+[ ] Tab 3 có đủ 16 mục, trang hiển thị 16 → 19 đúng thứ tự tăng dần; gợi ý từng bước và lời giải mở ngay; nút "Xem đồ thị" có ở hd2, vd1, lt1, hd4, vd2, bt-6-15, bt-6-16; đồ thị vẽ đúng: 2^x đi lên qua (0; 1), (1; 2); (1/2)^x đi xuống; log₂ x qua (1; 0), (2; 1), không có điểm ở x ≤ 0; log_(1/2) x đi xuống.
+[ ] Tab 4: 6 câu ABCD, 2 câu Đúng/Sai (4 ý/câu) chấm theo 0,1 – 0,25 – 0,5 – 1; 4 câu trả lời ngắn nhận "1/8", "0,125" và "0.125", "-4" hoặc "−4", "106,61" và "106.61", "46,2" và "46.2".
+[ ] Công thức nội tuyến không bị cắt: kiểm tra $\left(\dfrac{1}{2}\right)^x$, $8^{\frac{x}{3}}$, $\log_{\frac{1}{2}} x$, $\mathbb{R} \setminus \{-3\}$, $e^{-0{,}015t}$; không có overflow-x/align-middle trên công thức nội tuyến.
+[ ] Bảng "Công thức cần nhớ" mở được từ mọi tab.
+[ ] English: Glossary (42 từ) hiển thị dạng THẺ DANH SÁCH 6 thông tin (English, IPA, cách đọc bồi, tiếng Việt, 🔊, 🎤), KHÔNG kẻ bảng, không cuộn ngang trên màn hình 360px; có tìm kiếm; IPA dùng class .ipa với font Noto Sans/Gentium Plus, không hiện ô vuông trên điện thoại.
+[ ] English: nút "Listen to problem" và "Listen to solution" hoạt động ở Tab 1, 3, 4; latexToSpeech đọc đúng hàm số mũ, lôgarit, khoảng, tập hợp, điểm.
+[ ] Tab 2: máy vẽ đồ thị vẽ đúng 3 hàm cùng lúc; công cụ tập xác định cho ℝ \ {−3} và (−2; 2) với hai bài mẫu; công cụ khảo sát báo lỗi khi cơ số a = 1.
+[ ] Gia sư AI: nhập được công thức bằng thanh ký hiệu, có xem trước, lịch sử lưu lại sau khi tải lại trang.
+[ ] Không có chỗ nào gọi AI cho nội dung bài học, đề, đáp án, lời giải.

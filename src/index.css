@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    font-size: var(--app-font-size, 16px);
+  }
+
+  body {
+    @apply bg-[#F8FAFC] text-slate-900 dark:bg-[#0F172A] dark:text-slate-100 antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-mono-tabular {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.katex {
+  font-size: 1.05em;
+}
+
+.katex-display {
+  margin: 0.5em 0;
+}
+
+.ipa {
+  font-family: "Noto Sans", "Gentium Plus", "Charis SIL", "DejaVu Sans", "Segoe UI", "Arial Unicode MS", sans-serif;
+  font-style: normal;
+  font-variant-ligatures: none;
+  font-synthesis: none;
+  font-size: 1.05em;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-formula-sheet,
+  .print-formula-sheet * {
+    visibility: visible;
+  }
+  .print-formula-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white !important;
+    color: black !important;
+    padding: 12px !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

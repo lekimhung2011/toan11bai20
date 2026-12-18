@@ -1,0 +1,6 @@
+{
+  "name": "Bài 20: Hàm số mũ và hàm số lôgarit — Toán 11 (KNTT)",
+  "description": "Ứng dụng học tập song ngữ Việt–Anh Toán 11 Kết nối tri thức Bài 20: Hàm số mũ và hàm số lôgarit (trang 16–19) với đồ thị tương tác, phòng thí nghiệm hàm số, SGK tương tác, luyện tập và gia sư AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
